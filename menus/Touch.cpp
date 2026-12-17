@@ -28,6 +28,28 @@ class CMenuTouch : public CMenuFramework
 {
 public:
 	CMenuTouch() : CMenuFramework ( "CMenuTouch" ) { }
+
+	// legacy touch buttons are hidden while the client draws its own Panorama touch HUD (cl_touchhud)
+	void UpdateButtonsState()
+	{
+		if( !buttons )
+			return;
+
+		const bool panoHud = EngFuncs::GetCvarFloat( "cl_touchhud" ) != 0.0f;
+
+		if( panoHud )
+		{
+			buttons->iFlags |= QMF_GRAYED | QMF_INACTIVE;
+			buttons->szStatusText = L( "Disabled: the Panorama touch HUD is active. Use the Edit button in game or set cl_touchhud 0" );
+		}
+		else
+		{
+			buttons->iFlags &= ~( QMF_GRAYED | QMF_INACTIVE );
+			buttons->szStatusText = L( "Add, remove, edit touch buttons" );
+		}
+	}
+
+	CMenuPicButton *buttons = nullptr;
 };
 
 ADD_MENU3( menu_touch, CMenuTouch, UI_Touch_Menu );
@@ -47,7 +69,7 @@ void UI_Touch_Menu( void )
 		menu_touch->AddButton( L( "Touch options" ), L( "Touch sensitivity and profile options" ), PC_TOUCH_OPTIONS,
 			UI_TouchOptions_Menu, QMF_NOTIFY, 'o' );
 
-		menu_touch->AddButton( L( "Touch buttons" ), L( "Add, remove, edit touch buttons" ), PC_TOUCH_BUTTONS,
+		menu_touch->buttons = menu_touch->AddButton( L( "Touch buttons" ), L( "Add, remove, edit touch buttons" ), PC_TOUCH_BUTTONS,
 			UI_TouchButtons_Menu, QMF_NOTIFY, 'b' );
 
 		menu_touch->AddButton( L( "Gyroscope" ), L( "Built-in device gyroscope options" ), PC_GYRO,
@@ -56,5 +78,6 @@ void UI_Touch_Menu( void )
 		menu_touch->AddButton( L( "Done" ),  L( "Go back to the previous menu" ), PC_DONE, VoidCb( &CMenuFramework::Hide ), QMF_NOTIFY );
 	}
 
+	menu_touch->UpdateButtonsState();
 	menu_touch->Show();
 }

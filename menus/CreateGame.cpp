@@ -28,6 +28,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "Action.h"
 #include "YesNoMessageBox.h"
 #include "Table.h"
+#include "SpinControl.h"
+#include "StringArrayModel.h"
 
 #define ART_BANNER		"gfx/shell/head_creategame"
 
@@ -37,6 +39,9 @@ static const char *MAX_CLIENTS_STRING()
 	maxClientsStr.Format( "%d", MAX_CLIENTS );
 	return maxClientsStr.String();
 }
+
+// values of mp_gamemode, same order as the names in the spin control
+static const char *const GAME_MODE_CVAR[] = { "none", "dm", "tdm" };
 
 struct map_t
 {
@@ -81,6 +86,7 @@ public:
 	CMenuField	hostName;
 	CMenuField	password;
 	CMenuCheckBox   nat;
+	CMenuSpinControl gameMode;
 
 	// newgame prompt dialog
 	CMenuYesNoMessageBox msgBox;
@@ -296,6 +302,14 @@ void CMenuCreateGame::_Init( void )
 	AddItem( hostName );
 	AddItem( maxClients );
 	AddItem( password );
+	static const char *modeNames[] = { "Normal", "Deathmatch", "Team Deathmatch" };
+	static CStringArrayModel modes( modeNames, V_ARRAYSIZE( modeNames ) );
+
+	gameMode.szName = "Game mode";
+	gameMode.Setup( &modes );
+	gameMode.SetCurrentValue( 0.0f );
+
+	AddItem( gameMode );
 	AddItem( nat );
 	AddItem( mapsList );
 }
@@ -308,11 +322,15 @@ void CMenuCreateGame::_VidInit()
 	// 	nat.Hide();
 	// else nat.Show();
 
-	mapsList.SetRect( 590, 230, -20, 465 );
+	/* old mapsList.SetRect( 590, 230, -20, 465 ); */
+	mapsList.SetRect( 590, 300, -20, 395 );
 
 	hostName.SetRect( 350, 260, 205, 32 );
 	maxClients.SetRect( 350, 360, 205, 32 );
 	password.SetRect( 350, 460, 205, 32 );
+	/* old gameMode.SetRect( 350, 560, 205, 32 ); */
+	// above the map list
+	gameMode.SetRect( 590, 240, -20, 32 );
 }
 
 void CMenuCreateGame::Show()
@@ -324,6 +342,18 @@ void CMenuCreateGame::Show()
 	password.UpdateCvar( true );
 	nat.UpdateCvar( true );
 
+	// pick the item of the current mp_gamemode
+	const char *cur = EngFuncs::GetCvarString( "mp_gamemode" );
+	int index = 0;
+
+	for( int i = 0; i < V_ARRAYSIZE( GAME_MODE_CVAR ); i++ )
+	{
+		if( !stricmp( cur, GAME_MODE_CVAR[i] ))
+			index = i;
+	}
+
+	gameMode.SetCurrentValue( (float)index );
+
 	CMenuBaseWindow::Show();
 }
 
@@ -332,6 +362,10 @@ void CMenuCreateGame::SaveCvars()
 	hostName.WriteCvar();
 	maxClients.WriteCvar();
 	password.WriteCvar();
+
+	// the game dll reads it when the map loads
+	const int mode = bound( 0, (int)gameMode.GetCurrentValue(), (int)V_ARRAYSIZE( GAME_MODE_CVAR ) - 1 );
+	EngFuncs::CvarSetString( "mp_gamemode", GAME_MODE_CVAR[mode] );
 
 	// update script variables so they are saved to settings.scr
 	UI_SetScriptCvar( "hostname", hostName.GetBuffer() );
